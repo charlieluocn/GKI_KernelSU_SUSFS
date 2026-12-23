@@ -64,6 +64,10 @@ on:
         required: false
         type: boolean
         default: false
+      use_networking:
+        required: false
+        type: boolean
+        default: false
       cve_2026_43499_patch:
         required: false
         type: boolean
@@ -1361,6 +1365,26 @@ jobs:
           echo "CONFIG_BBG=y" >> common/arch/arm64/configs/gki_defconfig
           sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/selinux/selinux,baseband_guard/ } }' common/security/Kconfig
 
+      - name: 应用 BBRv3 拥塞控制补丁
+        if: inputs.use_networking
+        working-directory: ${{ env.KERNEL_ROOT }}/common
+        run: |
+          set -euo pipefail
+          BBR3_PATCH="$KERNEL_PATCHES/common/bbrv3/0001-net-tcp-backport-BBRv3-to-android13-5.15.patch"
+          if [ ! -f "$BBR3_PATCH" ]; then
+            echo "::error::BBRv3 补丁不存在: $BBR3_PATCH" >&2
+            exit 1
+          fi
+          echo "[*] 使用 BBRv3 补丁: $(basename "$BBR3_PATCH")"
+          if patch -p1 --dry-run < "$BBR3_PATCH" >/dev/null 2>&1; then
+            patch -p1 --no-backup-if-mismatch < "$BBR3_PATCH"
+            echo "[+] BBRv3 补丁已应用"
+          else
+            echo "::error::BBRv3 补丁应用失败(dry-run)" >&2
+            patch -p1 --dry-run < "$BBR3_PATCH" || true
+            exit 1
+          fi
+
       - name: 应用 Re-Kernel
         if: inputs.use_rekernel
         working-directory: ${{ env.KERNEL_ROOT }}
@@ -1447,6 +1471,7 @@ jobs:
           sed -i 's/check_defconfig//' ./common/build.config.gki
 
       - name: 添加 BBR v1 拥塞控制
+        if: ${{ ! inputs.use_networking }}
         run: |
           # BBR v1: Linux 5.4+ mainline 默认算法, 改善 mihomo/proxy 出口 + 出网吞吐
           # 不破坏 DroidSpaces/K60; kABI 安全 (纯新增, 不改 ABI)
@@ -1454,6 +1479,17 @@ jobs:
           CONFIG_TCP_CONG_ADVANCED=y
           CONFIG_TCP_CONG_BBR=y
           CONFIG_DEFAULT_BBR=y
+          EOF
+
+      - name: 添加 BBRv3 为默认拥塞控制
+        if: ${{ inputs.use_networking }}
+        run: |
+          cat >> "$DEFCONFIG" << 'EOF'
+          CONFIG_TCP_CONG_ADVANCED=y
+          CONFIG_TCP_CONG_BBR=y
+          CONFIG_TCP_CONG_BBR3=y
+          CONFIG_DEFAULT_BBR3=y
+          CONFIG_DEFAULT_TCP_CONG="bbr3"
           EOF
 
       - name: 添加 SUSFS 配置
