@@ -1067,6 +1067,84 @@ jobs:
           enable_config_if_defined CONFIG_CIFS_XATTR
           enable_config_if_defined CONFIG_CIFS_POSIX
 
+          # Phase16(net3): 剩余 qdisc 17 项
+          enable_config_if_defined CONFIG_NET_SCH_HFSC
+          enable_config_if_defined CONFIG_NET_SCH_RED
+          enable_config_if_defined CONFIG_NET_SCH_SFB
+          enable_config_if_defined CONFIG_NET_SCH_TEQL
+          enable_config_if_defined CONFIG_NET_SCH_CBS
+          enable_config_if_defined CONFIG_NET_SCH_ETF
+          enable_config_if_defined CONFIG_NET_SCH_TAPRIO
+          enable_config_if_defined CONFIG_NET_SCH_GRED
+          enable_config_if_defined CONFIG_NET_SCH_DRR
+          enable_config_if_defined CONFIG_NET_SCH_MQPRIO
+          enable_config_if_defined CONFIG_NET_SCH_SKBPRIO
+          enable_config_if_defined CONFIG_NET_SCH_CHOKE
+          enable_config_if_defined CONFIG_NET_SCH_QFQ
+          enable_config_if_defined CONFIG_NET_SCH_HHF
+          enable_config_if_defined CONFIG_NET_SCH_PIE
+          enable_config_if_defined CONFIG_NET_SCH_PLUG
+          enable_config_if_defined CONFIG_NET_SCH_ETS
+
+          # Phase16(net3): 剩余 cls/ematch/act 21 项
+          enable_config_if_defined CONFIG_NET_CLS_ROUTE4
+          enable_config_if_defined CONFIG_NET_CLS_CGROUP
+          enable_config_if_defined CONFIG_NET_CLS_FLOWER
+          enable_config_if_defined CONFIG_NET_EMATCH_CANID
+          enable_config_if_defined CONFIG_NET_EMATCH_IPT
+          enable_config_if_defined CONFIG_NET_ACT_SAMPLE
+          enable_config_if_defined CONFIG_NET_ACT_IPT
+          enable_config_if_defined CONFIG_NET_ACT_NAT
+          enable_config_if_defined CONFIG_NET_ACT_PEDIT
+          enable_config_if_defined CONFIG_NET_ACT_SIMP
+          enable_config_if_defined CONFIG_NET_ACT_CSUM
+          enable_config_if_defined CONFIG_NET_ACT_MPLS
+          enable_config_if_defined CONFIG_NET_ACT_VLAN
+          enable_config_if_defined CONFIG_NET_ACT_CONNMARK
+          enable_config_if_defined CONFIG_NET_ACT_CTINFO
+          enable_config_if_defined CONFIG_NET_ACT_SKBMOD
+          enable_config_if_defined CONFIG_NET_ACT_IFE
+          enable_config_if_defined CONFIG_NET_ACT_TUNNEL_KEY
+          enable_config_if_defined CONFIG_NET_ACT_GATE
+          enable_config_if_defined CONFIG_NET_IFE
+          enable_config_if_defined CONFIG_CGROUP_NET_CLASSID
+
+          # Phase16(net3): 剩余 xt 20 项 + nfacct/acct 依赖 2 项
+          enable_config_if_defined CONFIG_NETFILTER_XT_TARGET_AUDIT
+          enable_config_if_defined CONFIG_NETFILTER_XT_TARGET_HMARK
+          enable_config_if_defined CONFIG_NETFILTER_XT_TARGET_LED
+          enable_config_if_defined CONFIG_NETFILTER_XT_TARGET_RATEEST
+          enable_config_if_defined CONFIG_NETFILTER_XT_TARGET_TCPOPTSTRIP
+          enable_config_if_defined CONFIG_NETFILTER_XT_MATCH_CGROUP
+          enable_config_if_defined CONFIG_NETFILTER_XT_MATCH_CLUSTER
+          enable_config_if_defined CONFIG_NETFILTER_XT_MATCH_CONNBYTES
+          enable_config_if_defined CONFIG_NETFILTER_XT_MATCH_CONNLABEL
+          enable_config_if_defined CONFIG_NETFILTER_XT_MATCH_CPU
+          enable_config_if_defined CONFIG_NETFILTER_XT_MATCH_DCCP
+          enable_config_if_defined CONFIG_NETFILTER_XT_MATCH_DEVGROUP
+          enable_config_if_defined CONFIG_NETFILTER_XT_MATCH_IPCOMP
+          enable_config_if_defined CONFIG_NETFILTER_XT_MATCH_NFACCT
+          enable_config_if_defined CONFIG_NETFILTER_XT_MATCH_OSF
+          enable_config_if_defined CONFIG_NETFILTER_XT_MATCH_PHYSDEV
+          enable_config_if_defined CONFIG_NETFILTER_XT_MATCH_RATEEST
+          enable_config_if_defined CONFIG_NETFILTER_XT_MATCH_REALM
+          enable_config_if_defined CONFIG_NETFILTER_XT_MATCH_SCTP
+          enable_config_if_defined CONFIG_NETFILTER_XT_MATCH_TCPMSS
+          enable_config_if_defined CONFIG_NETFILTER_NETLINK_ACCT
+          enable_config_if_defined CONFIG_NF_CONNTRACK_ACCT
+
+          # Phase16(net3): conntrack 扩展 6 项
+          enable_config_if_defined CONFIG_NF_CONNTRACK_ZONES
+          enable_config_if_defined CONFIG_NF_CONNTRACK_TIMESTAMP
+          enable_config_if_defined CONFIG_NF_CONNTRACK_LABELS
+          enable_config_if_defined CONFIG_NF_CONNTRACK_SNMP
+          enable_config_if_defined CONFIG_NF_CONNTRACK_SIP
+          enable_config_if_defined CONFIG_NF_CONNTRACK_BRIDGE
+
+          # Phase16(net3): nft 剩余 2 项
+          enable_config_if_defined CONFIG_NFT_REDIR
+          enable_config_if_defined CONFIG_NFT_TUNNEL
+
           # LXC lxc-net 需要 (DHCP checksum 修复规则; kABI 安全)
 
           echo "Droidspaces 集成完成"
