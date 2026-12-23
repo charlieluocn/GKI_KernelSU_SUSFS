@@ -1051,6 +1051,14 @@ jobs:
           enable_config_if_defined CONFIG_CIFS_FSCACHE
           enable_config_if_defined CONFIG_BLK_DEV_NBD
 
+          # Phase14(sto13): CAKE qdisc + IPv4/IPv6 TTL/HopLimit target + IPv6 NAT/MASQUERADE (纯新增代码, 被动生效, kABI 安全)
+          enable_config_if_defined CONFIG_NET_SCH_CAKE
+          enable_config_if_defined CONFIG_IP_NF_TARGET_TTL
+          enable_config_if_defined CONFIG_IP6_NF_TARGET_HL
+          enable_config_if_defined CONFIG_IP6_NF_MATCH_HL
+          enable_config_if_defined CONFIG_IP6_NF_NAT
+          enable_config_if_defined CONFIG_IP6_NF_TARGET_MASQUERADE
+
           # LXC lxc-net 需要 (DHCP checksum 修复规则; kABI 安全)
 
           echo "Droidspaces 集成完成"
