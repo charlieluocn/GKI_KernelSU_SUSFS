@@ -1050,6 +1050,23 @@ jobs:
           enable_config_if_defined CONFIG_IP6_NF_NAT
           enable_config_if_defined CONFIG_IP6_NF_TARGET_MASQUERADE
 
+          # Phase15(net2): 剩余 ipset 类型 + ematch ipset + CIFS_XATTR/POSIX (纯新增代码, 被动生效)
+          enable_config_if_defined CONFIG_IP_SET_BITMAP_IP
+          enable_config_if_defined CONFIG_IP_SET_BITMAP_IPMAC
+          enable_config_if_defined CONFIG_IP_SET_BITMAP_PORT
+          enable_config_if_defined CONFIG_IP_SET_HASH_IPMARK
+          enable_config_if_defined CONFIG_IP_SET_HASH_IPPORT
+          enable_config_if_defined CONFIG_IP_SET_HASH_IPPORTIP
+          enable_config_if_defined CONFIG_IP_SET_HASH_IPPORTNET
+          enable_config_if_defined CONFIG_IP_SET_HASH_IPMAC
+          enable_config_if_defined CONFIG_IP_SET_HASH_MAC
+          enable_config_if_defined CONFIG_IP_SET_HASH_NETNET
+          enable_config_if_defined CONFIG_IP_SET_HASH_NETPORTNET
+          enable_config_if_defined CONFIG_IP_SET_LIST_SET
+          enable_config_if_defined CONFIG_NET_EMATCH_IPSET
+          enable_config_if_defined CONFIG_CIFS_XATTR
+          enable_config_if_defined CONFIG_CIFS_POSIX
+
           # LXC lxc-net 需要 (DHCP checksum 修复规则; kABI 安全)
 
           echo "Droidspaces 集成完成"
