@@ -1,5 +1,5 @@
 diff --git a/src/misc/cgrouplimits/common.c b/src/misc/cgrouplimits/common.c
-index f0b311b..a3ad733 100644
+index f0b311b..14f82f1 100644
 --- a/src/misc/cgrouplimits/common.c
 +++ b/src/misc/cgrouplimits/common.c
 @@ -13,6 +13,7 @@
@@ -21,7 +21,7 @@ index f0b311b..a3ad733 100644
  
  void ctl_extra_cfts_add(struct cftype *cfts)
  {
-@@ -250,6 +255,58 @@ void ctl_extra_cfts_add(struct cftype *cfts)
+@@ -250,6 +255,56 @@ void ctl_extra_cfts_add(struct cftype *cfts)
  	ctl_extra_cfts[ctl_extra_nr++] = copy;
  }
  
@@ -56,8 +56,7 @@ index f0b311b..a3ad733 100644
 +	if (!kn)
 +		return ret;
 +	cgrp = READ_ONCE(kn->priv);
-+	pr_info("[cgrouplimits] mkdir hook: name=%s cgrp=%px root=%px dfl=%lx
-+",
++	pr_info("[cgrouplimits] mkdir hook: name=%s cgrp=%px root=%px dfl=%lx\n",
 +		name, cgrp, cgrp ? cgrp->root : NULL, ctl_extra_dfl_root);
 +	if (cgrp && (unsigned long)cgrp->root == ctl_extra_dfl_root) {
 +		if (ctl_extra_cg_mutex)
@@ -66,8 +65,7 @@ index f0b311b..a3ad733 100644
 +			int err = ctl_extra_addrm_files(&cgrp->self, cgrp,
 +							ctl_extra_cfts[i], true);
 +			if (err)
-+				pr_warn_ratelimited("[cgrouplimits] mkdir extra cftype add failed: %d
-+",
++				pr_warn_ratelimited("[cgrouplimits] mkdir extra cftype add failed: %d\n",
 +						    err);
 +		}
 +		if (ctl_extra_cg_mutex)
@@ -80,7 +78,7 @@ index f0b311b..a3ad733 100644
  DROID_LKM_ENTRY __nocfi noinline int
  droid_lkm_ctl_populate_wrap(struct cgroup_subsys_state *css)
  {
-@@ -304,6 +361,18 @@ int ctl_extra_init(void)
+@@ -304,6 +359,16 @@ int ctl_extra_init(void)
  		return -ENOENT;
  	ctl_extra_dfl_root = dfl;
  	ctl_extra_only = true;
@@ -89,36 +87,21 @@ index f0b311b..a3ad733 100644
 +				   "droid_lkm_ctl_mkdir_wrap",
 +				   (void **)&ctl_extra_mkdir_orig);
 +	if (!ret) {
-+		pr_info("[cgrouplimits] hybrid cgroup2 mode: cgroup_mkdir hook active
-+");
++		pr_info("[cgrouplimits] hybrid cgroup2 mode: cgroup_mkdir hook active\n");
 +		return 0;
 +	}
-+	pr_warn("[cgrouplimits] cgroup_mkdir hook failed: %d; falling back to css_populate_dir
-+",
++	pr_warn("[cgrouplimits] cgroup_mkdir hook failed: %d; falling back to css_populate_dir\n",
 +		ret);
  	ret = ds_hook_install_text(&ctl_extra_populate_hook, "css_populate_dir",
  				   "droid_lkm_ctl_populate_wrap",
  				   (void **)&ctl_extra_populate_orig);
-@@ -311,14 +380,20 @@ int ctl_extra_init(void)
- 		ctl_extra_only = false;
- 		return ret;
- 	}
--	pr_info("[cgrouplimits] hybrid cgroup2 mode: emulated limits added as base files\n");
-+	pr_info("[cgrouplimits] hybrid cgroup2 mode: emulated limits added as base files
-+");
- 	return 0;
- }
+@@ -317,6 +382,9 @@ int ctl_extra_init(void)
  
  void ctl_extra_exit(void)
  {
 +	if (ctl_extra_mkdir_hook.live &&
 +	    !ds_hook_remove(&ctl_extra_mkdir_hook))
-+		pr_warn("[cgrouplimits] cgroup_mkdir hook remove failed
-+");
++		pr_warn("[cgrouplimits] cgroup_mkdir hook remove failed\n");
  	if (ctl_extra_populate_hook.live &&
  	    !ds_hook_remove(&ctl_extra_populate_hook))
--		pr_warn("[cgrouplimits] css_populate_dir hook remove failed\n");
-+		pr_warn("[cgrouplimits] css_populate_dir hook remove failed
-+");
- 	ctl_extra_only = false;
- }
+ 		pr_warn("[cgrouplimits] css_populate_dir hook remove failed\n");
