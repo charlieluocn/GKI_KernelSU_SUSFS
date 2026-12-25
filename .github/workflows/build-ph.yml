@@ -2,6 +2,11 @@ name: Build phDroid droid_lkm (hybrid cgroup fix)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ph-build]
+    paths:
+      - '.github/workflows/build-ph.yml'
+      - '.github/phdroid-fix.patch'
 
 jobs:
   build:
