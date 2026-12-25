@@ -1,3 +1,55 @@
+diff --git a/src/main/slot/ds_slot.c b/src/main/slot/ds_slot.c
+index 34a43d2..4654059 100644
+--- a/src/main/slot/ds_slot.c
++++ b/src/main/slot/ds_slot.c
+@@ -855,6 +855,15 @@ DROID_LKM_ENTRY __nocfi noinline struct nsproxy *droid_lkm_cnn_wrap(unsigned lon
+ 	struct user_namespace *target_uns = user_ns;
+ 	struct nsproxy *nsp;
+ 
++	/*
++	 * no_fake_ns=1 is a true passthrough: the kernel's own namespaces must
++	 * stay authoritative, we only export symbols for droid_lkm_misc.
++	 */
++	if (droid_lkm_no_fake_ns) {
++		return droid_lkm_nsproxy_inherit(
++			droid_lkm_cnn_call(flags, tsk, user_ns, fs));
++	}
++
+ 	if ((!want_pid && !want_ipc) || !droid_lkm_gate_allow()) {
+ 		return droid_lkm_nsproxy_inherit(
+ 			droid_lkm_cnn_call(flags, tsk, user_ns, fs));
+@@ -962,6 +971,18 @@ DROID_LKM_ENTRY __nocfi noinline long droid_lkm_sys_unshare(const struct pt_regs
+ 	struct ipc_namespace *old_ipc = NULL;
+ 	long ret;
+ 
++	/*
++	 * no_fake_ns=1: leave namespace creation to the native kernel paths.
++	 * Returning 0 without creating the namespace broke DroidSpaces NAT/PID
++	 * setup on kernels that have CONFIG_{NET,PID,IPC,USER}_NS.
++	 */
++	if (droid_lkm_no_fake_ns) {
++		droid_lkm_dbg("no_fake_ns=1: %s[%d] unshare flags=0x%lx -> kernel passthrough\n",
++			droid_lkm_task_comm(current), droid_lkm_task_pid(current), flags);
++		return ds_hook_call_orig(&droid_lkm_unshare_hook,
++					 droid_lkm_orig_unshare)(regs);
++	}
++
+ 	if (!(flags & (CLONE_NEWPID | CLONE_NEWIPC | CLONE_SYSVSEM)))
+ 		return ds_hook_call_orig(&droid_lkm_unshare_hook,
+ 					 droid_lkm_orig_unshare)(regs);
+@@ -973,12 +994,6 @@ DROID_LKM_ENTRY __nocfi noinline long droid_lkm_sys_unshare(const struct pt_regs
+ 					 droid_lkm_orig_unshare)(regs);
+ 	}
+ 
+-	if (droid_lkm_no_fake_ns) {
+-		droid_lkm_warn("no_fake_ns=1: %s[%d] unshare flags=0x%lx -> fake success (nothing attached)\n",
+-			droid_lkm_task_comm(current), droid_lkm_task_pid(current), flags);
+-		return 0;
+-	}
+-
+ 	droid_lkm_dbg("unshare: %s[%d] flags=0x%lx pid=%d ipc=%d sysvsem=%d wrap=%d\n",
+ 	       droid_lkm_task_comm(current), droid_lkm_task_pid(current), flags, !!(flags & CLONE_NEWPID),
+ 	       !!(flags & CLONE_NEWIPC), !!(flags & CLONE_SYSVSEM),
 diff --git a/src/misc/cgrouplimits/common.c b/src/misc/cgrouplimits/common.c
 index f0b311b..7d6c20c 100644
 --- a/src/misc/cgrouplimits/common.c
