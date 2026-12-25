@@ -17,13 +17,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch _patchHarmony source (pinned 2fc7470)
+      - name: Fetch _patchHarmony source (pinned 2fc7470e3095)
         run: |
           mkdir -p /work/ph
           cd /work/ph
           git init -q
           git remote add origin https://github.com/yebuwudong/_patchHarmony.git
-          git fetch -q --depth 1 origin 2fc7470
+          git fetch -q --depth 1 origin 2fc7470e30959d575a7906ff8a4fa482abb4a71c
           git checkout -q FETCH_HEAD
           git log --oneline -1
 
