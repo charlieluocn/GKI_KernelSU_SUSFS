@@ -1071,6 +1071,9 @@ jobs:
           enable_config_if_defined CONFIG_CIFS_XATTR
           enable_config_if_defined CONFIG_CIFS_POSIX
 
+          # Phase18(cgroup-pids): 进程数限制真控制器 CGROUP_PIDS（不含 CFS_BANDWIDTH — 该选项在此树导致无法启动）
+          enable_config_if_defined CONFIG_CGROUP_PIDS
+
           # Phase16(net3): 剩余 qdisc 17 项
           enable_config_if_defined CONFIG_NET_SCH_HFSC
           enable_config_if_defined CONFIG_NET_SCH_RED
