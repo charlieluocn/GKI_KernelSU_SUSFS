@@ -1,5 +1,5 @@
 diff --git a/src/misc/cgrouplimits/common.c b/src/misc/cgrouplimits/common.c
-index f0b311b..14f82f1 100644
+index f0b311b..29c61cf 100644
 --- a/src/misc/cgrouplimits/common.c
 +++ b/src/misc/cgrouplimits/common.c
 @@ -13,6 +13,7 @@
@@ -21,7 +21,7 @@ index f0b311b..14f82f1 100644
  
  void ctl_extra_cfts_add(struct cftype *cfts)
  {
-@@ -250,6 +255,56 @@ void ctl_extra_cfts_add(struct cftype *cfts)
+@@ -250,6 +255,85 @@ void ctl_extra_cfts_add(struct cftype *cfts)
  	ctl_extra_cfts[ctl_extra_nr++] = copy;
  }
  
@@ -32,6 +32,31 @@ index f0b311b..14f82f1 100644
 + * stored in kernfs_syscall_ops, so its address is taken and cannot be
 + * inlined; wrap it and add the extra cftypes after the directory is created.
 + */
++/*
++ * The module is built against the DDK headers while the running kernel may
++ * have a slightly different struct cgroup layout.  self is the first member
++ * on 5.15 (css->cgroup == cgrp), and the default root pointer is found by
++ * probing the first 1 KiB of the object for cgrp_dfl_root.
++ */
++static bool __nocfi ctl_extra_cgrp_on_dfl(struct cgroup *cgrp,
++					  int *found_off)
++{
++	unsigned long addr = (unsigned long)cgrp;
++	unsigned long v;
++	int off;
++
++	for (off = 0; off < 1024; off += sizeof(unsigned long)) {
++		if (!ctl_read_ptr(addr + off, &v))
++			continue;
++		if (v == ctl_extra_dfl_root) {
++			if (found_off)
++				*found_off = off;
++			return true;
++		}
++	}
++	return false;
++}
++
 +DROID_LKM_ENTRY __nocfi noinline int
 +droid_lkm_ctl_mkdir_wrap(struct kernfs_node *parent_kn, const char *name,
 +			 umode_t mode)
@@ -56,20 +81,24 @@ index f0b311b..14f82f1 100644
 +	if (!kn)
 +		return ret;
 +	cgrp = READ_ONCE(kn->priv);
-+	pr_info("[cgrouplimits] mkdir hook: name=%s cgrp=%px root=%px dfl=%lx\n",
-+		name, cgrp, cgrp ? cgrp->root : NULL, ctl_extra_dfl_root);
-+	if (cgrp && (unsigned long)cgrp->root == ctl_extra_dfl_root) {
-+		if (ctl_extra_cg_mutex)
-+			mutex_lock(ctl_extra_cg_mutex);
-+		for (i = 0; i < ctl_extra_nr; i++) {
-+			int err = ctl_extra_addrm_files(&cgrp->self, cgrp,
-+							ctl_extra_cfts[i], true);
-+			if (err)
-+				pr_warn_ratelimited("[cgrouplimits] mkdir extra cftype add failed: %d\n",
-+						    err);
++	{
++		int root_off = -1;
++		bool on_dfl = cgrp && ctl_extra_cgrp_on_dfl(cgrp, &root_off);
++		pr_info("[cgrouplimits] mkdir hook: name=%s cgrp=%px on_dfl=%d root_off=%d dfl=%lx\n",
++			name, cgrp, on_dfl, root_off, ctl_extra_dfl_root);
++		if (on_dfl && READ_ONCE(*(void **)cgrp) == cgrp) {
++			if (ctl_extra_cg_mutex)
++				mutex_lock(ctl_extra_cg_mutex);
++			for (i = 0; i < ctl_extra_nr; i++) {
++				int err = ctl_extra_addrm_files((struct cgroup_subsys_state *)cgrp,
++								cgrp, ctl_extra_cfts[i], true);
++				if (err)
++					pr_warn_ratelimited("[cgrouplimits] mkdir extra cftype add failed: %d\n",
++							    err);
++			}
++			if (ctl_extra_cg_mutex)
++				mutex_unlock(ctl_extra_cg_mutex);
 +		}
-+		if (ctl_extra_cg_mutex)
-+			mutex_unlock(ctl_extra_cg_mutex);
 +	}
 +	kernfs_put(kn);
 +	return ret;
@@ -78,7 +107,7 @@ index f0b311b..14f82f1 100644
  DROID_LKM_ENTRY __nocfi noinline int
  droid_lkm_ctl_populate_wrap(struct cgroup_subsys_state *css)
  {
-@@ -304,6 +359,16 @@ int ctl_extra_init(void)
+@@ -304,6 +388,16 @@ int ctl_extra_init(void)
  		return -ENOENT;
  	ctl_extra_dfl_root = dfl;
  	ctl_extra_only = true;
@@ -95,7 +124,7 @@ index f0b311b..14f82f1 100644
  	ret = ds_hook_install_text(&ctl_extra_populate_hook, "css_populate_dir",
  				   "droid_lkm_ctl_populate_wrap",
  				   (void **)&ctl_extra_populate_orig);
-@@ -317,6 +382,9 @@ int ctl_extra_init(void)
+@@ -317,6 +411,9 @@ int ctl_extra_init(void)
  
  void ctl_extra_exit(void)
  {
