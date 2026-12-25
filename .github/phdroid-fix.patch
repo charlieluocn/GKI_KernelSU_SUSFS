@@ -51,7 +51,7 @@ index 34a43d2..4654059 100644
  	       droid_lkm_task_comm(current), droid_lkm_task_pid(current), flags, !!(flags & CLONE_NEWPID),
  	       !!(flags & CLONE_NEWIPC), !!(flags & CLONE_SYSVSEM),
 diff --git a/src/misc/cgrouplimits/common.c b/src/misc/cgrouplimits/common.c
-index f0b311b..7d6c20c 100644
+index f0b311b..2e0dc9c 100644
 --- a/src/misc/cgrouplimits/common.c
 +++ b/src/misc/cgrouplimits/common.c
 @@ -13,6 +13,7 @@
@@ -74,7 +74,7 @@ index f0b311b..7d6c20c 100644
  
  void ctl_extra_cfts_add(struct cftype *cfts)
  {
-@@ -250,6 +256,89 @@ void ctl_extra_cfts_add(struct cftype *cfts)
+@@ -250,6 +256,85 @@ void ctl_extra_cfts_add(struct cftype *cfts)
  	ctl_extra_cfts[ctl_extra_nr++] = copy;
  }
  
@@ -137,22 +137,18 @@ index f0b311b..7d6c20c 100644
 +	{
 +		int root_off = -1;
 +		bool on_dfl = cgrp && ctl_extra_cgrp_on_dfl(cgrp, &root_off);
-+		pr_info("[cgrouplimits] mkdir hook: name=%s cgrp=%px on_dfl=%d root_off=%d dfl=%lx first=%px\n",
-+			name, cgrp, on_dfl, root_off, ctl_extra_dfl_root,
-+			cgrp ? READ_ONCE(*(void **)cgrp) : NULL);
 +		if (on_dfl) {
 +			if (ctl_extra_cg_mutex)
 +				mutex_lock(ctl_extra_cg_mutex);
 +			for (i = 0; i < ctl_extra_nr; i++) {
 +				int err = ctl_extra_addrm_files((struct cgroup_subsys_state *)cgrp,
 +								cgrp, ctl_extra_cfts[i], true);
-+				pr_info("[cgrouplimits] mkdir extra add: name=%s cft=%s rc=%d\n",
-+					name, ctl_extra_cfts[i][0].name, err);
++				if (err)
++					pr_warn("[cgrouplimits] mkdir extra add failed: name=%s cft=%s rc=%d\n",
++						name, ctl_extra_cfts[i][0].name, err);
 +			}
-+			if (ctl_extra_activate) {
++			if (ctl_extra_activate)
 +				ctl_extra_activate(kn);
-+				pr_info("[cgrouplimits] mkdir extra: kernfs_activate(%s) done\n", name);
-+			}
 +			if (ctl_extra_cg_mutex)
 +				mutex_unlock(ctl_extra_cg_mutex);
 +		}
@@ -164,7 +160,7 @@ index f0b311b..7d6c20c 100644
  DROID_LKM_ENTRY __nocfi noinline int
  droid_lkm_ctl_populate_wrap(struct cgroup_subsys_state *css)
  {
-@@ -304,6 +393,19 @@ int ctl_extra_init(void)
+@@ -304,6 +389,19 @@ int ctl_extra_init(void)
  		return -ENOENT;
  	ctl_extra_dfl_root = dfl;
  	ctl_extra_only = true;
@@ -184,7 +180,7 @@ index f0b311b..7d6c20c 100644
  	ret = ds_hook_install_text(&ctl_extra_populate_hook, "css_populate_dir",
  				   "droid_lkm_ctl_populate_wrap",
  				   (void **)&ctl_extra_populate_orig);
-@@ -317,6 +419,9 @@ int ctl_extra_init(void)
+@@ -317,6 +415,9 @@ int ctl_extra_init(void)
  
  void ctl_extra_exit(void)
  {
