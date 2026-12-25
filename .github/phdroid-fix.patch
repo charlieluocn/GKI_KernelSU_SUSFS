@@ -1,5 +1,5 @@
 diff --git a/src/misc/cgrouplimits/common.c b/src/misc/cgrouplimits/common.c
-index f0b311b..2ac81dc 100644
+index f0b311b..6761d27 100644
 --- a/src/misc/cgrouplimits/common.c
 +++ b/src/misc/cgrouplimits/common.c
 @@ -13,6 +13,7 @@
@@ -10,7 +10,7 @@ index f0b311b..2ac81dc 100644
  #include <asm/rwonce.h>
  
  #include "misc.h"
-@@ -222,6 +223,10 @@ static int (*ctl_extra_addrm_files)(struct cgroup_subsys_state *,
+@@ -222,6 +223,11 @@ static int (*ctl_extra_addrm_files)(struct cgroup_subsys_state *,
  				    struct cgroup *, struct cftype *, bool);
  static struct ds_hook ctl_extra_populate_hook;
  static int (*ctl_extra_populate_orig)(struct cgroup_subsys_state *css);
@@ -18,10 +18,11 @@ index f0b311b..2ac81dc 100644
 +static int (*ctl_extra_mkdir_orig)(struct kernfs_node *parent_kn,
 +				   const char *name, umode_t mode);
 +static struct mutex *ctl_extra_cg_mutex;
++static void (*ctl_extra_activate)(struct kernfs_node *kn);
  
  void ctl_extra_cfts_add(struct cftype *cfts)
  {
-@@ -250,6 +255,85 @@ void ctl_extra_cfts_add(struct cftype *cfts)
+@@ -250,6 +256,90 @@ void ctl_extra_cfts_add(struct cftype *cfts)
  	ctl_extra_cfts[ctl_extra_nr++] = copy;
  }
  
@@ -96,6 +97,11 @@ index f0b311b..2ac81dc 100644
 +				pr_info("[cgrouplimits] mkdir extra add: name=%s cft=%s rc=%d\n",
 +					name, ctl_extra_cfts[i][0].name, err);
 +			}
++			if (ctl_extra_activate) {
++				ctl_extra_activate(kn);
++				pr_info("[cgrouplimits] mkdir extra: kernfs_activate(%s) done
++", name);
++			}
 +			if (ctl_extra_cg_mutex)
 +				mutex_unlock(ctl_extra_cg_mutex);
 +		}
@@ -107,11 +113,15 @@ index f0b311b..2ac81dc 100644
  DROID_LKM_ENTRY __nocfi noinline int
  droid_lkm_ctl_populate_wrap(struct cgroup_subsys_state *css)
  {
-@@ -304,6 +388,16 @@ int ctl_extra_init(void)
+@@ -304,6 +394,20 @@ int ctl_extra_init(void)
  		return -ENOENT;
  	ctl_extra_dfl_root = dfl;
  	ctl_extra_only = true;
 +	ctl_extra_cg_mutex = (struct mutex *)droid_lkm_misc_sym("cgroup_mutex");
++	ctl_extra_activate = (void *)droid_lkm_misc_sym("kernfs_activate");
++	if (!ctl_extra_activate)
++		pr_warn("[cgrouplimits] kernfs_activate unresolved; injected files may stay hidden
++");
 +	ret = ds_hook_install_text(&ctl_extra_mkdir_hook, "cgroup_mkdir",
 +				   "droid_lkm_ctl_mkdir_wrap",
 +				   (void **)&ctl_extra_mkdir_orig);
@@ -124,7 +134,7 @@ index f0b311b..2ac81dc 100644
  	ret = ds_hook_install_text(&ctl_extra_populate_hook, "css_populate_dir",
  				   "droid_lkm_ctl_populate_wrap",
  				   (void **)&ctl_extra_populate_orig);
-@@ -317,6 +411,9 @@ int ctl_extra_init(void)
+@@ -317,6 +421,9 @@ int ctl_extra_init(void)
  
  void ctl_extra_exit(void)
  {
