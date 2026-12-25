@@ -1,0 +1,124 @@
+diff --git a/src/misc/cgrouplimits/common.c b/src/misc/cgrouplimits/common.c
+index f0b311b..a3ad733 100644
+--- a/src/misc/cgrouplimits/common.c
++++ b/src/misc/cgrouplimits/common.c
+@@ -13,6 +13,7 @@
+ #include <linux/slab.h>
+ #include "hk.h"
+ #include <linux/errno.h>
++#include <linux/mutex.h>
+ #include <asm/rwonce.h>
+ 
+ #include "misc.h"
+@@ -222,6 +223,10 @@ static int (*ctl_extra_addrm_files)(struct cgroup_subsys_state *,
+ 				    struct cgroup *, struct cftype *, bool);
+ static struct ds_hook ctl_extra_populate_hook;
+ static int (*ctl_extra_populate_orig)(struct cgroup_subsys_state *css);
++static struct ds_hook ctl_extra_mkdir_hook;
++static int (*ctl_extra_mkdir_orig)(struct kernfs_node *parent_kn,
++				   const char *name, umode_t mode);
++static struct mutex *ctl_extra_cg_mutex;
+ 
+ void ctl_extra_cfts_add(struct cftype *cfts)
+ {
+@@ -250,6 +255,58 @@ void ctl_extra_cfts_add(struct cftype *cfts)
+ 	ctl_extra_cfts[ctl_extra_nr++] = copy;
+ }
+ 
++/*
++ * LTO builds inline css_populate_dir() into cgroup_mkdir(), so patching the
++ * static css_populate_dir symbol never fires on those kernels (observed on
++ * CONFIG_LTO_CLANG=y GKI 5.15.178).  cgroup_mkdir() is a kernfs callback
++ * stored in kernfs_syscall_ops, so its address is taken and cannot be
++ * inlined; wrap it and add the extra cftypes after the directory is created.
++ */
++DROID_LKM_ENTRY __nocfi noinline int
++droid_lkm_ctl_mkdir_wrap(struct kernfs_node *parent_kn, const char *name,
++			 umode_t mode)
++{
++	typeof(ctl_extra_mkdir_orig) orig =
++		ds_hook_call_orig(&ctl_extra_mkdir_hook, ctl_extra_mkdir_orig);
++	struct kernfs_node *kn;
++	struct cgroup *cgrp;
++	int ret, i;
++
++	if (!orig) {
++		ds_hook_leave(&ctl_extra_mkdir_hook);
++		return -ENOSYS;
++	}
++	ret = orig(parent_kn, name, mode);
++	ds_hook_leave(&ctl_extra_mkdir_hook);
++	if (ret || !ctl_extra_only || !ctl_extra_addrm_files ||
++	    !ctl_extra_nr || !parent_kn)
++		return ret;
++
++	kn = kernfs_find_and_get_ns(parent_kn, name, NULL);
++	if (!kn)
++		return ret;
++	cgrp = READ_ONCE(kn->priv);
++	pr_info("[cgrouplimits] mkdir hook: name=%s cgrp=%px root=%px dfl=%lx
++",
++		name, cgrp, cgrp ? cgrp->root : NULL, ctl_extra_dfl_root);
++	if (cgrp && (unsigned long)cgrp->root == ctl_extra_dfl_root) {
++		if (ctl_extra_cg_mutex)
++			mutex_lock(ctl_extra_cg_mutex);
++		for (i = 0; i < ctl_extra_nr; i++) {
++			int err = ctl_extra_addrm_files(&cgrp->self, cgrp,
++							ctl_extra_cfts[i], true);
++			if (err)
++				pr_warn_ratelimited("[cgrouplimits] mkdir extra cftype add failed: %d
++",
++						    err);
++		}
++		if (ctl_extra_cg_mutex)
++			mutex_unlock(ctl_extra_cg_mutex);
++	}
++	kernfs_put(kn);
++	return ret;
++}
++
+ DROID_LKM_ENTRY __nocfi noinline int
+ droid_lkm_ctl_populate_wrap(struct cgroup_subsys_state *css)
+ {
+@@ -304,6 +361,18 @@ int ctl_extra_init(void)
+ 		return -ENOENT;
+ 	ctl_extra_dfl_root = dfl;
+ 	ctl_extra_only = true;
++	ctl_extra_cg_mutex = (struct mutex *)droid_lkm_misc_sym("cgroup_mutex");
++	ret = ds_hook_install_text(&ctl_extra_mkdir_hook, "cgroup_mkdir",
++				   "droid_lkm_ctl_mkdir_wrap",
++				   (void **)&ctl_extra_mkdir_orig);
++	if (!ret) {
++		pr_info("[cgrouplimits] hybrid cgroup2 mode: cgroup_mkdir hook active
++");
++		return 0;
++	}
++	pr_warn("[cgrouplimits] cgroup_mkdir hook failed: %d; falling back to css_populate_dir
++",
++		ret);
+ 	ret = ds_hook_install_text(&ctl_extra_populate_hook, "css_populate_dir",
+ 				   "droid_lkm_ctl_populate_wrap",
+ 				   (void **)&ctl_extra_populate_orig);
+@@ -311,14 +380,20 @@ int ctl_extra_init(void)
+ 		ctl_extra_only = false;
+ 		return ret;
+ 	}
+-	pr_info("[cgrouplimits] hybrid cgroup2 mode: emulated limits added as base files\n");
++	pr_info("[cgrouplimits] hybrid cgroup2 mode: emulated limits added as base files
++");
+ 	return 0;
+ }
+ 
+ void ctl_extra_exit(void)
+ {
++	if (ctl_extra_mkdir_hook.live &&
++	    !ds_hook_remove(&ctl_extra_mkdir_hook))
++		pr_warn("[cgrouplimits] cgroup_mkdir hook remove failed
++");
+ 	if (ctl_extra_populate_hook.live &&
+ 	    !ds_hook_remove(&ctl_extra_populate_hook))
+-		pr_warn("[cgrouplimits] css_populate_dir hook remove failed\n");
++		pr_warn("[cgrouplimits] css_populate_dir hook remove failed
++");
+ 	ctl_extra_only = false;
+ }

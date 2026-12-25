@@ -1,0 +1,44 @@
+name: Build phDroid droid_lkm (hybrid cgroup fix)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/ylarod/ddk-min:android13-5.15-20260313
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch _patchHarmony source (pinned 2fc7470)
+        run: |
+          mkdir -p /work/ph
+          cd /work/ph
+          git init -q
+          git remote add origin https://github.com/yebuwudong/_patchHarmony.git
+          git fetch -q --depth 1 origin 2fc7470
+          git checkout -q FETCH_HEAD
+          git log --oneline -1
+
+      - name: Apply hybrid cgroup_mkdir patch
+        run: git -C /work/ph apply --verbose "$GITHUB_WORKSPACE/.github/phdroid-fix.patch"
+
+      - name: Fetch KMSDK deps
+        run: cd /work/ph && scripts/fetch-deps.sh
+
+      - name: Build android13-5.15
+        run: |
+          cd /work/ph
+          make VER=android13-5.15 > build.log 2>&1 || { tail -100 build.log; exit 1; }
+          tail -20 build.log
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp out/android13-5.15/*.ko "$GITHUB_WORKSPACE/out/"
+          ls -la "$GITHUB_WORKSPACE/out/"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: droid_lkm-android13-5.15-hybridfix
+          path: out/*.ko
+          if-no-files-found: error
